@@ -1,103 +1,75 @@
 # hejug
 
-hejug is a TypeScript utility that inspects YAML documents for anchor count issues and returns a precise exit code.
+PATH variable diagnostic tool: hejug shows which executable actually runs for a command and what is wrong with your search path.
 
-hejug - anchor count for YAML documents, in TypeScript
+## Which python is this
 
+Version managers, package managers and language installers all prepend their own directory, and the winner depends on the order in which startup files ran. You install an upgrade and the old version still answers. The `which` command shows the first match and leaves out the reason.
 
-## Links
-
-- [Releases](https://github.com/gomyx/hejug/releases) and [wiki](https://github.com/gomyx/hejug/wiki)
-
-## Running it
+## Usage
 
 ```sh
-npx hejug sample.yaml
+hejug python3
+hejug --doctor
+hejug --trace node
 ```
 
-From code:
+The first lists every match in order with version, size and symlink target.
 
-```ts
-import { run } from "./index";
+## Doctor
 
-process.exitCode = run(["--write", "sample.yaml"]);
-```
+- Entries that do not exist or are not directories.
+- Directories listed twice.
+- An empty entry, which means the current directory.
+- Directories writable by other users placed before system ones.
+- Relative paths.
 
-Exit codes: 0 clean, 1 findings, 2 unreadable input.
+The empty entry deserves attention: a stray colon at the end of the variable lets a file in whatever folder you are standing in run as a command.
 
-## Motivation
+## Tracing
 
-The short version: a document can hold several streams separated by ---. Also, YAML 1.1 and 1.2 disagree on octal literals and boolean spellings.
+`--trace` starts a login shell with command tracing switched on and records which startup file added each directory. This turns an afternoon of commenting out lines into one command. Because it runs your startup files, anything they do happens again, which the tool states before proceeding.
 
-## Getting it
+## Aliases and functions
 
-```sh
-npm install github:gomyx/hejug
-```
+A binary on disk is irrelevant if the shell has an alias or function of the same name. hejug asks an interactive shell and reports those first, along with stale entries in the shell's command hash table. `hash -r` clears the latter.
 
-Single file, standard library only. Works on Node 20 or newer.
+## Cron and services
 
-## What it catches
+Scheduled jobs get a much shorter path than your terminal, which is why a script works by hand and fails at night. `--as cron` shows what would be found with that environment.
 
-- Tabs are not allowed for indentation, only spaces.
-- The Norway problem: unquoted NO, off and y become booleans under YAML 1.1.
-- Merge keys (<<) are a 1.1 extension that some 1.2 parsers drop.
-- Anchors and aliases can expand exponentially (the billion laughs pattern).
+## Suggested fix
 
-## Flags
+The doctor can print a cleaned value preserving the order of valid entries. It does not edit dotfiles, since the correct place for the change depends on your shell and habits.
 
-| Option | Effect |
-|---|---|
-| `--write` | save a repaired copy as <input>.fixed |
-| `-` | read from stdin |
-| `--silent` | suppress output; rely on the exit code |
+## Exit status
 
-## Known gaps
+0 when no problems were found, 1 when there are warnings and 2 when the named command does not exist anywhere.
 
-Malformed documents are flagged, not repaired.
+## Portability
 
-## Questions
+It works with bash, zsh and fish on Linux and macOS. Fish stores its path as a list, and the output is adapted to that form.
 
-**Is the ordering deterministic?**
-Findings are ordered by position, then by rule name.
+## Installing
 
-**Why one file?**
-So it can be vendored into a repo and reviewed in a few minutes.
+Copy the single script to a directory that is, ideally, already on the path, or run it by its full location when the path itself is what you are repairing.
 
-**Will it modify my YAML documents?**
-No. `--write` creates a separate file and leaves the original alone.
+## Comparing machines
 
+`--export` writes the ordered list of directories and the resolved version of common tools to a file, and `--compare` shows how another machine differs. This settles the usual argument about why something builds on one laptop only.
 
-## Helping out
+## Containers
 
-Patches with a fixture are easy to merge.
+Inside a container the path is set by the image and the entrypoint, not by your profile, and login files are often not read at all. hejug notes when it is running in one and skips advice about shell startup files.
 
-## Notes on YAML documents
+## Lookup cost
 
-A document can hold several streams separated by ---. YAML 1.1 and 1.2 disagree on octal literals and boolean spellings. Tabs are not allowed for indentation, only spaces. The Norway problem: unquoted NO, off and y become booleans under YAML 1.1. Merge keys (<<) are a 1.1 extension that some 1.2 parsers drop. Anchors and aliases can expand exponentially (the billion laughs pattern).
+Very long lists with directories on network mounts slow every command that is not already cached. The doctor times each entry and names the slow ones.
 
-## Sample output
+## Windows
 
-```
-hejug [pass] document #1: a document can hold several streams separated by ---
-hejug [note] document #2: YAML 1.1 and 1.2 disagree on octal literals and boolean spel
-hejug [note] document #3: tabs are not allowed for indentation, only spaces
-hejug [repair] document #4: the Norway problem: unquoted NO, off and y become booleans u
-hejug [pass] document #5: merge keys (<<) are a 1.1 extension that some 1.2 parsers dr
-hejug [repair] document #6: anchors and aliases can expand exponentially (the billion la
-hejug [repair] document #7: a document can hold several streams separated by ---
-hejug [pass] document #8: YAML 1.1 and 1.2 disagree on octal literals and boolean spel
-hejug [pass] document #9: tabs are not allowed for indentation, only spaces
-```
+Native Windows shells use different separators and lookup rules and are not handled.
 
-## Tests
+## Spaces in names
 
-Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
-
-## Choices made
-
-Strict by default, with flags to loosen. Ambiguity is reported, never guessed. Flags only, no config file.
-
-## History
-
-- v0.1.0: initial tagged release.
+Entries containing spaces or quotes are printed with escaping so that the boundaries stay obvious.
